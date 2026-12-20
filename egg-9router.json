@@ -1,0 +1,153 @@
+{
+    "_comment": "DO NOT EDIT: FILE GENERATED AUTOMATICALLY BY PTERODACTYL PANEL - PTERODACTYL.IO",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-12-20T12:47:00+07:00",
+    "name": "9Router Eggs",
+    "author": "fikxzmodss@gmail.com",
+    "description": "9Router yolk image (Node 24): press Start and 9Router + Cloudflare tunnel run automatically, with an interactive colored CLI in the container terminal and clickable dashboard links. Configure it in the Startup tab. 9Router auto-updates to the latest version on Start by default (the baked image version is the fallback/rollback); upgrade/downgrade/pin is also available from the CLI upgrade menu. Updates need free disk >= snapshot estimate + 250 MB install; auto-latest means trusting npm releases (postinstall code can read .9router).",
+    "features": null,
+    "docker_images": {
+        "9Router Yolk (Node 24)": "ghcr.io/fikmds/9router-yolk:latest",
+        "9Router Yolk 0.6.3 (Node 24)": "ghcr.io/fikmds/9router-yolk:0.6.3"
+    },
+    "file_denylist": [],
+    "startup": "/usr/local/bin/9router-egg",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": [\"[9ROUTER] READY\"], \"strip_ansi\": true}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -eu\numask 077\ncd /mnt/server || exit 1\nmkdir -p .9router/db/backups logs .cloudflared .local/9router-versions\n# Snapshot the DB before reinstall (server is stopped), data is never deleted.\nif [ -f .9router/db/data.sqlite ]; then\n  cp -a .9router/db/data.sqlite \".9router/db/backups/pre-reinstall-$(date +%Y%m%d%H%M%S).sqlite\" 2>/dev/null || true\n  echo \"Existing data kept, DB snapshot created.\"\nfi\ncat > .pteroignore <<'IGNORE_EOF'\nlogs/\n*.log\n.9router/.secrets.env\n.local/9router-versions/\n.local/9router-snapshot/\nIGNORE_EOF\necho \"INSTALL OK (yolk image: 9Router + cloudflared baked in; runtime updates to latest on Start when UPDATE_ON_START=true)\"\necho \"Press Start: the CLI + tunnel run automatically.\"\n",
+            "container": "ghcr.io/pterodactyl/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Dashboard Password",
+            "description": "Dashboard login password, minimum 16 characters, no common passwords. Source of truth: when this value changes (or on first adoption), the next Start syncs the database password to it, so change the password here and Restart. The tunnel does not run if it is empty or weak.",
+            "env_variable": "INITIAL_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|min:16|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Tunnel Mode",
+            "description": "Cloudflare tunnel mode. quick = trycloudflare without an account (URL changes on every restart, no SSE). named = token + your own hostname (fixed URL, SSE works). off = no tunnel. Change then Restart.",
+            "env_variable": "TUNNEL_MODE",
+            "default_value": "quick",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:quick,named,off",
+            "field_type": "text"
+        },
+        {
+            "name": "Cloudflare Tunnel Token",
+            "description": "Only for TUNNEL_MODE=named. Token from the Cloudflare dashboard (Zero Trust > Networks > Tunnels > your tunnel). Point the public hostname to http://127.0.0.1:<server allocation port>. Never share this token. Change then Restart.",
+            "env_variable": "TUNNEL_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:4096",
+            "field_type": "text"
+        },
+        {
+            "name": "Public URL (named tunnel)",
+            "description": "For TUNNEL_MODE=named so the dashboard link shows in the console, e.g. https://9router.example.com with no trailing slash. Change then Restart.",
+            "env_variable": "PUBLIC_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255|regex:/\\Ahttps:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?\\z/",
+            "field_type": "text"
+        },
+        {
+            "name": "9Router Version",
+            "description": "9Router version: latest = auto-update to the newest npm version on Start (when UPDATE_ON_START=true), or pin an exact x.y.z version for upgrade/downgrade. Change then Restart.",
+            "env_variable": "NINEROUTER_VERSION",
+            "default_value": "latest",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32|regex:/\\A(?!(?!latest\\z)(?!(?![0][0-9])[0-9]+\\.(?![0][0-9])[0-9]+\\.(?![0][0-9])[0-9]+\\z))[a-z0-9.]+\\z/",
+            "field_type": "text"
+        },
+        {
+            "name": "Update on Start",
+            "description": "true = on Start, check the latest 9Router version and auto-update when newer than the active version (latest mode only; an exact pin wins). false = manual updates from the CLI upgrade menu. Change then Restart.",
+            "env_variable": "UPDATE_ON_START",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "CLI Mode",
+            "description": "menu = interactive CLI auto-launches in the container terminal. headless = console without a prompt, the stop command is still read. Change then Restart.",
+            "env_variable": "CLI_MODE",
+            "default_value": "menu",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:menu,headless",
+            "field_type": "text"
+        },
+        {
+            "name": "Language",
+            "description": "Default CLI banner/menu language: en or id. Default en (English). In the CLI, 10 language (or the language/bahasa command) picks 1 Bahasa Indonesia / 2 English: applies instantly without restart, is saved persistently, and wins over this variable once chosen. Changing this variable then Restarting only matters when no menu choice is saved.",
+            "env_variable": "LANGUAGE",
+            "default_value": "en",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:id,en",
+            "field_type": "text"
+        },
+        {
+            "name": "CLI Color",
+            "description": "true = colored terminal. false = no color (NO_COLOR also disables it). Change then Restart.",
+            "env_variable": "CLI_COLOR",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Tunnel Protocol",
+            "description": "cloudflared protocol: http2 is the most stable in containers; auto/quic need outbound UDP and fall back to http2 automatically on failure. Change then Restart.",
+            "env_variable": "TUNNEL_PROTOCOL",
+            "default_value": "http2",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:http2,auto,quic",
+            "field_type": "text"
+        },
+        {
+            "name": "Enable Request Logs",
+            "description": "true = request/response bodies are logged to disk (sensitive, debugging only, turn it back off afterwards). Default false. Change then Restart.",
+            "env_variable": "ENABLE_REQUEST_LOGS",
+            "default_value": "false",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "Heap MB",
+            "description": "Node heap limit in MB. 0 = automatic from server RAM (recommended). Manual values are clamped automatically to avoid OOM. Change then Restart.",
+            "env_variable": "HEAP_MB",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:0|max:4096",
+            "field_type": "text"
+        }
+    ]
+}
